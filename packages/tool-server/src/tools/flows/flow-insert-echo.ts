@@ -1,8 +1,16 @@
 import { z } from "zod";
 import type { ToolDefinition } from "@argent/registry";
-import { getActiveFlow, appendStepToActiveFlow, type FlowSavedTo } from "./flow-utils";
+import { requireRecordingSession, appendStepToFlow, type FlowSavedTo } from "./flow-utils";
 
 const zodSchema = z.object({
+  name: z
+    .string()
+    .describe("Name of the flow being recorded — the one passed to flow-start-recording."),
+  project_root: z
+    .string()
+    .describe(
+      "Absolute path to the project root of the flow being recorded — the same value passed to flow-start-recording. Together with `name` it identifies which recording this echo belongs to."
+    ),
   message: z.string().describe("Message to echo when the flow is replayed"),
 });
 
@@ -11,21 +19,21 @@ export const flowInsertEchoTool: ToolDefinition<
   { message: string; flowFile: string; savedTo: FlowSavedTo }
 > = {
   id: "flow-add-echo",
-  description: `Record an echo step in the active flow. Echo steps print a message when the flow is replayed — useful as labels between tool calls.
+  description: `Record an echo step in the flow named by \`name\` + \`project_root\`. Echo steps print a message when the flow is replayed — useful as labels between tool calls.
 Use when you want to annotate a recorded flow with a human-readable label or checkpoint message.
-Returns { message, flowFile }. Fails if no active flow recording is in progress.`,
+Returns { message, flowFile }. Fails if that flow has no recording in progress.`,
   zodSchema,
   services: () => ({}),
   async execute(_services, params) {
-    const flowName = getActiveFlow();
+    const session = requireRecordingSession(params.project_root, params.name);
 
-    const { flowFile, savedTo } = await appendStepToActiveFlow({
+    const { flowFile, savedTo } = await appendStepToFlow(session, {
       kind: "echo",
       message: params.message,
     });
 
     return {
-      message: `Echo added to "${flowName}" flow`,
+      message: `Echo added to "${params.name}" flow`,
       flowFile,
       savedTo,
     };
