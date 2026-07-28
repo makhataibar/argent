@@ -35,6 +35,26 @@ async function runChromium(api: ChromiumCdpApi, params: KeyboardParams): Promise
     }
   }
 
+  // Clear before text, as `commands` on a rawKeyDown rather than a Ctrl/Cmd+A
+  // modifier chord — see the `commands` doc on KeyEventArgs for why the
+  // modifier form silently deletes a single character instead. Both editing
+  // commands ride the same event so Blink applies them in order; this fires
+  // `oninput` exactly once, so controlled/React inputs update correctly.
+  if (params.clear) {
+    const selectAllKey = {
+      key: "a",
+      code: "KeyA",
+      windowsVirtualKeyCode: 65,
+    };
+    await api.dispatchKeyEvent({
+      type: "rawKeyDown",
+      ...selectAllKey,
+      commands: ["selectAll", "deleteBackward"],
+    });
+    await api.dispatchKeyEvent({ type: "keyUp", ...selectAllKey });
+    await sleep(delay);
+  }
+
   if (params.text) {
     for (const char of params.text) {
       const desc = charToChromiumKey(char);
@@ -86,7 +106,11 @@ async function runChromium(api: ChromiumCdpApi, params: KeyboardParams): Promise
     keysPressed++;
   }
 
-  return { typed: params.text ?? params.key ?? "", keys: keysPressed };
+  return {
+    typed: params.text ?? params.key ?? "",
+    keys: keysPressed,
+    ...(params.clear ? { cleared: true } : {}),
+  };
 }
 
 export function makeChromiumImpl(

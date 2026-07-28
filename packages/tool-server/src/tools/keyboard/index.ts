@@ -31,6 +31,14 @@ const zodSchema = z.object({
     .describe(
       "Named key to press: enter, escape, backspace, tab, space, arrow-up, arrow-down, arrow-left, arrow-right, f1–f12. When combined with `text`, the key is pressed AFTER the text is typed (so text + enter types and submits). Not supported on TV targets — move focus with `tv-remote` (up/down/left/right) instead."
     ),
+  clear: z
+    .boolean()
+    .optional()
+    .describe(
+      "Empty the focused text field before typing (select-all, then delete). Use this whenever a field may already hold a value — typing alone APPENDS, it does not replace. " +
+        '`{ clear: true, text: "new@example.com" }` replaces a field\'s contents in one call; `{ clear: true }` alone just empties it. ' +
+        "Supported on iOS, Android and Chromium; rejected on Vega and TV targets, whose input transports cannot send the select-all chord."
+    ),
   delayMs: z
     .number()
     .optional()
@@ -80,15 +88,17 @@ export function createKeyboardTool(registry: Registry): ToolDefinition<Params, K
     id: "keyboard",
     description: `Type text or press special keys on the device (iOS simulator, Android emulator or device, Chromium app, Vega Virtual Device, or Apple TV / Android TV) using keyboard events.
 Use when you need to enter text or trigger a named key such as enter, escape, or arrow keys. On Vega and Apple TV / Android TV, prefer the remote tools for D-pad navigation; use keyboard to type into a focused text field (e.g. a search or login box).
-Returns { typed: string, keys: number }. Fails if an unsupported key name is provided or the device's input backend is not reachable.
+Returns { typed: string, keys: number, cleared?: boolean }. Fails if an unsupported key name is provided, \`clear\` is used on a platform that cannot do it, or the device's input backend is not reachable.
 - text: types a string (supports uppercase, digits, common punctuation). To type a credential, use \`{{secret:<NAME>}}\` — resolved server-side from the \`ARGENT_SECRET_<NAME>\` env var (prefix mandatory; \`{{secret:APP_PASSWORD}}\` ↔ \`ARGENT_SECRET_APP_PASSWORD\`), so the plaintext never enters agent context; the result echoes the placeholder, not the value, and the after-typing auto-screenshot is skipped.
 - key: presses a single named key (enter, escape, backspace, tab, arrow-up/down/left/right, f1–f12) — NOT supported on TV targets; move focus with \`tv-remote\` instead.
+- clear: empties the focused field before typing. Typing alone APPENDS — against a field that already holds a value (a remembered login, a restored draft, a re-run step) the old text stays and the new text lands after it. Use \`{ clear: true, text: "…" }\` to replace a value, \`{ clear: true }\` alone to just empty it. iOS/Android/Chromium only; rejected on Vega and TV targets.
 On a TV target (runtimeKind 'tv') only \`text\` applies — focus a text field first (with \`tv-remote\`), then type into it (injected HID keyboard on Apple TV, \`adb input text\` on Android TV).
-Provide text, key, or both — when both are given, the text is typed first and the key is pressed after it (text + key:"enter" types and submits).`,
+Provide text, key, clear, or a combination — within one call the order is always clear, then text, then key (clear + text + key:"enter" replaces a field's value and submits).`,
     zodSchema,
     capability,
     searchHint:
-      "type text keyboard input named key enter escape arrow tv vega fire tv search field hid leanback",
+      "type text keyboard input named key enter escape arrow tv vega fire tv search field hid leanback " +
+      "clear erase empty field reset delete contents replace value select all backspace",
     // No eager service: each branch resolves its backend lazily (TV control,
     // simulator-server, CDP, or Vega adb), since distinguishing a TV target is
     // async and a tvOS udid must never resolve simulator-server.

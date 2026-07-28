@@ -3,6 +3,7 @@ import type { PlatformImpl } from "../../../utils/cross-platform-tool";
 import { isAndroidTv } from "../../../utils/adb";
 import {
   assertTypeableAndroidText,
+  injectAndroidClear,
   injectAndroidNamedKey,
   injectAndroidText,
   resolveAndroidNamedKeycode,
@@ -29,6 +30,9 @@ async function typeAndroidPhone(
   // leave the text typed. Same resolve-then-inject shape as the vega backend.
   if (params.text) assertTypeableAndroidText(params.text);
   if (params.key) resolveAndroidNamedKeycode(params.key);
+  // Clear first: `keyboard { clear: true, text: "…" }` replaces a field's value
+  // in one call.
+  if (params.clear) await injectAndroidClear(device.id);
   if (params.text) {
     await injectAndroidText(device.id, params.text);
     // `injectAndroidText` (via `assertTypeableAndroidText`) has already rejected
@@ -46,7 +50,11 @@ async function typeAndroidPhone(
     await injectAndroidNamedKey(device.id, params.key);
     keysPressed++;
   }
-  return { typed: params.text ?? params.key ?? "", keys: keysPressed };
+  return {
+    typed: params.text ?? params.key ?? "",
+    keys: keysPressed,
+    ...(params.clear ? { cleared: true } : {}),
+  };
 }
 
 // An Android TV emulator classifies as platform "android" by serial shape, so
