@@ -35,7 +35,7 @@ const zodSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      "Empty the focused text field before typing (select-all, then delete). Use this whenever a field may already hold a value — typing alone APPENDS, it does not replace. " +
+      "Empty the focused text field before typing (select-all, then delete). Use this whenever a field may already hold a value — typing alone does NOT replace it: the old text survives and the new text goes in at the caret, which lands after the old value or splices into the middle of it depending on where focus left the caret. " +
         '`{ clear: true, text: "new@example.com" }` replaces a field\'s contents in one call; `{ clear: true }` alone just empties it. ' +
         "Supported on iOS, Android and Chromium; rejected on Vega and TV targets, whose input transports cannot send the select-all chord."
     ),
@@ -91,7 +91,7 @@ Use when you need to enter text or trigger a named key such as enter, escape, or
 Returns { typed: string, keys: number, cleared?: boolean }. Fails if an unsupported key name is provided, \`clear\` is used on a platform that cannot do it, or the device's input backend is not reachable.
 - text: types a string (supports uppercase, digits, common punctuation). To type a credential, use \`{{secret:<NAME>}}\` — resolved server-side from the \`ARGENT_SECRET_<NAME>\` env var (prefix mandatory; \`{{secret:APP_PASSWORD}}\` ↔ \`ARGENT_SECRET_APP_PASSWORD\`), so the plaintext never enters agent context; the result echoes the placeholder, not the value, and the after-typing auto-screenshot is skipped.
 - key: presses a single named key (enter, escape, backspace, tab, arrow-up/down/left/right, f1–f12) — NOT supported on TV targets; move focus with \`tv-remote\` instead.
-- clear: empties the focused field before typing. Typing alone APPENDS — against a field that already holds a value (a remembered login, a restored draft, a re-run step) the old text stays and the new text lands after it. Use \`{ clear: true, text: "…" }\` to replace a value, \`{ clear: true }\` alone to just empty it. iOS, Android and Chromium; rejected on Vega and TV targets.
+- clear: empties the focused field before typing. Typing alone does NOT replace — against a field that already holds a value (a remembered login, a restored draft, a re-run step) the old text stays and the new text goes in at the caret, landing after the old value or spliced into the middle of it depending on where focus left the caret (tapping a long value to focus it puts the caret where you tapped). Use \`{ clear: true, text: "…" }\` to replace a value, \`{ clear: true }\` alone to just empty it. iOS, Android and Chromium; rejected on Vega and TV targets.
 On a TV target (runtimeKind 'tv') only \`text\` applies — focus a text field first (with \`tv-remote\`), then type into it (injected HID keyboard on Apple TV, \`adb input text\` on Android TV).
 Provide text, key, clear, or a combination — within one call the order is always clear, then text, then key (clear + text + key:"enter" replaces a field's value and submits).`,
     zodSchema,
